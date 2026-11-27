@@ -91,6 +91,8 @@ Full runs write frame-by-frame data (frames.csv, lossless frames, per-pixel arra
   agree with the fit). Either 1 m is not the inner floor or the calibration scale is ~5-7% small (charuco square
   size, 57 mm in the toml, to be confirmed). Angles/renders are unaffected; mm outputs and the fixed-mm constants
   (toy radius, mask radii, pupil offset, snout) are not. Need the board's real square size or an inner floor measurement.
+- TODO: get the true charuco board dimensions (square and marker size) used for the arena calibration, for an
+  absolute scale and better arena / resolution estimates.
 - Optic flow is parked (`--flow` off by default). Preference: RAFT on the GPU (`--flow raft`).
 - Scan the toy once (photogrammetry) and pose it from its 3 keypoints instead of the ball proxy.
 - Set the eye model from anatomy: aperture from the ferret monocular field, visual-axis offset, skull mesh.
