@@ -1,0 +1,26 @@
+{
+  "floor": {
+    "x0": -426.0,
+    "x1": 464.0,
+    "y0": -352.0,
+    "y1": 504.0
+  },
+  "walls": {
+    "xmin": {
+      "offset": -470.0,
+      "median_sd": 12.730062484741211
+    },
+    "xmax": {
+      "offset": 482.0,
+      "median_sd": 8.767801284790039
+    },
+    "ymin": {
+      "offset": -370.0,
+      "median_sd": 9.93844223022461
+    },
+    "ymax": {
+      "offset": 564.0,
+      "source": "floor-edge consistency boundary; wall photo-consistency had no clear minimum (grazing views only)"
+    }
+  }
+}

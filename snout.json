@@ -1,0 +1,6 @@
+{
+  "_note": "GUESSED snout in the skull frame (mm): origin = midpoint between eyes, x = nose, y = left, z = dorsal. Nose tip keypoint (15.1,0,0), eyes (-0.9,+-12.3,0). Tapered capsule along the nose axis, slightly below eye level. Used only to draw each eye's snout silhouette (dashed) in the head view. Replace with skull mesh later.",
+  "tapered_capsules": [
+    {"name": "snout", "group": "snout", "p0": [1.0, 0.0, -3.0], "r0": 7.0, "p1": [13.0, 0.0, -1.0], "r1": 2.5}
+  ]
+}

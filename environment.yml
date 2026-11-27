@@ -1,0 +1,14 @@
+# conda env create -f environment.yml   (Linux + NVIDIA: pip torch wheels include CUDA)
+name: nvs
+channels: [conda-forge]
+dependencies:
+  - python=3.12
+  - ffmpeg
+  - pip
+  - pip:
+      - numpy
+      - scipy
+      - pandas
+      - opencv-python-headless
+      - torch
+      - torchvision

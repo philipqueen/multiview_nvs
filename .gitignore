@@ -1,0 +1,7 @@
+data/
+stage/
+__pycache__/
+*.mp4
+*.npy
+*.npz
+.DS_Store

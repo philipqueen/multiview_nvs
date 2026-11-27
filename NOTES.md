@@ -1,0 +1,79 @@
+# multiview_nvs — notes for picking this up on a Linux GPU machine
+
+Status as of 2026-11-27: pipeline works on the Mac (CPU) for the 420_E05 sample session; GPU backend verified
+against the CPU reference on Apple MPS only. **Not yet run on the System76 / CUDA.** Setup steps: `LINUX_SETUP.md`.
+
+## What it does
+Per synchronized video frame (90 fps): re-textures a model of the arena (floor + 4 walls) from all 5 live
+camera frames, then renders
+- a head-centric view (pinhole, 120°, camera between the eyes, pitched up to the session's median gaze elevation),
+- a left and right eye view (camera at the tracked pupil centre, along the tracked gaze, no roll relative to the
+  head camera, 90° circular aperture),
+- the toy as a ball + tail proxy coloured from the live frames.
+
+## Code map
+| file | role |
+|---|---|
+| `render_frames.py` | main per-frame loop (`render_chunk`), cameras/poses, overlays, video output, multiprocessing |
+| `backends.py` | render engines: `NumpyBackend` (CPU reference), `TorchBackend` (cuda/mps), `RaftFlow`, `pick_device` |
+| `live_scene.py` | `LiveArena` (per-frame camera sampling + per-view blending), ferret/toy masks, `ToyProxy` |
+| `scene.py` | `Arena` box ray tracer (static textures) |
+| `cams.py`, `kinematics.py` | calibration camera model; loading tracks (cached as npz/npy in the session folder) |
+| `make_clean_plates.py`, `fit_arena.py`, `build_textures.py`, `validate_scene.py` | one-time per-session prep |
+| `compare_backends.py` | GPU vs CPU agreement + timing on a short clip — run first on any new machine |
+| `session_prep/<session>/` | prepared files for 420_E05 (clean plates, textures, arena_fit.json with the hand-fixed +y wall) |
+| `old/` | superseded prototypes (fisheye / panorama versions), kept for reference only |
+
+## Data contract (the only thing that depends on how data is organised)
+The renderer reads one session folder:
+```
+SESSION/
+  videos/<serial>_synchronized_corrected.mp4, <serial>_synchronized_timestamps_utc.npy   (all cameras)
+  *calibration.toml                     (freemocap/anipose; [cam_i].name starts with the serial)
+  analyzable_output/
+    common_timestamps_original.npy, eye_data_quality.csv
+    gaze_kinematics/{left,right}_gaze_kinematics.csv
+    skull_kinematics/skull_kinematics.csv, skull_reference_geometry.json
+    skull_and_spine_trajectories_resampled.csv, toy_trajectories_resampled.csv
+  clean_plates/, textures/, arena_fit.json        (made by prepare_session.sh, or copied from session_prep/)
+```
+`link_lab_session.sh` builds this with symlinks from the Dropbox-style layout
+(`base_data/synchronized_corrected_videos`, `full_recording/analyzable_output`, `calibration/*.toml`).
+**The Linux data repository is organised differently: rewrite `link_lab_session.sh` for it.** Nothing else should
+need to change.
+
+Important: use the `synchronized_corrected` videos, not `raw_videos`. The synchronized ones are raw frames trimmed
+to a common start (no temporal interpolation) but spatially corrected (~4 px shift + warp, ~4% darker), and the
+calibration was computed on them. Tracks are resampled to 120 Hz; each video frame takes the nearest track sample.
+
+## Checklist for the first Linux session
+1. `nvidia-smi`; `conda env create -f environment.yml`; `torch.cuda.is_available()` is True.
+2. Adapt `link_lab_session.sh`; link 420_E05 with its `session_prep/` (so results are comparable to the Mac).
+3. `python compare_backends.py <session> 161 0.3` → PASS; note the GPU time per frame.
+4. 10 s test clip with `--device gpu` (e.g. 158–168 s, the running bout); compare to the Mac preview.
+5. Tune `--workers` (2–4 processes sharing one GPU overlap decode/encode with GPU work).
+6. Full run: `./run_full.sh <session> 3` (add `--flow raft` for optic flow). Run inside tmux/screen.
+7. For new sessions: `prepare_session.sh`, check `validate_scene.jpg`; if `fit_arena.py` warns about a wall, set
+   its offset in `arena_fit.json` from the floor-edge boundary and rerun `build_textures.py`.
+
+## Reference numbers (Mac, M5)
+- CPU, 8 workers: ~4 frames/s → full 6-min session (32,834 frames) ≈ 2.3 h.
+- MPS per frame: head 0.04 s, eyes 0.06 s; RAFT-large 720 px ≈ 0.37 s/pair (the Mac GPU is not to be used for runs).
+- GPU vs CPU: < 1 grey level mean difference; geometric flow identical.
+
+## Assumptions / known limitations
+- Arena = planar box aligned to calibration axes; anything off those planes (eye-camera cable, experimenter's
+  hand/arm, corner posts) is smeared onto walls/floor. Above the walls is black (no camera data).
+- Ferret masked by generous capsules around DLC points (radii guessed); toy = fixed 20 mm ball on the floor + tail.
+- Camera blending: resolution² × view-direction-similarity¹⁶ (`--view_power`), a tuning choice.
+- Eye camera: optical axis from tracking; no torsion, no eye optics; head pitch and apertures are display choices.
+- Snout outline (dashed, head view only) is a guess in `snout.json`.
+- Gaze lines diverge ~63° (never converge in this session): 90° apertures overlap ~27°, 120° ≈ 57°.
+
+## Open items / ideas
+- Optic flow is parked (`--flow` off by default). Preference: RAFT on the GPU (`--flow raft`).
+- Leave-one-camera-out validation to quantify render error (and to tune `--view_power`).
+- Scan the toy once (photogrammetry) and pose it from its 3 keypoints instead of the ball proxy.
+- Replace the snout guess with the skull mesh; optional fixed visual-axis offset per eye.
+- Grey out / flag eye views on blink or low-quality frames (`eye_data_quality`).
+- Sessions with monitors: add each screen as a surface (live camera texture now; better: stimulus frames + PsychoPy timing).
