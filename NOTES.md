@@ -87,6 +87,10 @@ Full runs write frame-by-frame data (frames.csv, lossless frames, per-pixel arra
 - Gaze lines diverge ~63° (never converge in this session): 90° apertures overlap ~27°, 120° ≈ 57°.
 
 ## Open items / ideas
+- Absolute scale: the fitted floor is 952 x 934 calibration-mm, but the arena floor is nominally 1 x 1 m (image corners
+  agree with the fit). Either 1 m is not the inner floor or the calibration scale is ~5-7% small (charuco square
+  size, 57 mm in the toml, to be confirmed). Angles/renders are unaffected; mm outputs and the fixed-mm constants
+  (toy radius, mask radii, pupil offset, snout) are not. Need the board's real square size or an inner floor measurement.
 - Optic flow is parked (`--flow` off by default). Preference: RAFT on the GPU (`--flow raft`).
 - Scan the toy once (photogrammetry) and pose it from its 3 keypoints instead of the ball proxy.
 - Set the eye model from anatomy: aperture from the ferret monocular field, visual-axis offset, skull mesh.
