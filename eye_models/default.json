@@ -1,0 +1,13 @@
+{
+  "_about": "Eye-geometry assumptions for render_frames.py (--eye_model). Every rendered eye view depends on these; the file used is copied into each output folder.",
+  "aperture_deg": 90,
+  "_aperture_deg": "Diameter of the circular eye view. 90 is a display choice; replace with the ferret monocular field when decided.",
+  "origin": "pupil_center",
+  "_origin": "Eye camera position: 'pupil_center' (tracked, ~3 mm in front of the eyeball centre = on the cornea) or 'eyeball_center'.",
+  "visual_axis_offset_deg": {"left": [0.0, 0.0], "right": [0.0, 0.0]},
+  "_visual_axis_offset_deg": "[nasal, up] rotation (deg) from the tracked optical axis to the axis the eye view is centred on (e.g. visual axis / area centralis). 0,0 = optical axis.",
+  "torsion": "none",
+  "_torsion": "Eye camera roll: none = horizontal axis kept in the head camera's horizontal plane (torsion is not measured).",
+  "snout": {"primitives": "snout_guess.json", "mesh": null, "mesh_transform": null},
+  "_snout": "Snout outline (dashed, head view). 'mesh' (.obj/.stl, skull frame mm; optional 4x4 'mesh_transform' into the skull frame) overrides 'primitives'. Paths are relative to this file."
+}

@@ -62,3 +62,47 @@ class OccluderMask:
         col = np.clip(((180 - az) * self.ppd).astype(int), 0, W - 1)
         row = np.clip(((90 - el) * self.ppd).astype(int), 0, H - 1)
         return {g: m[row, col] for g, m in self.masks.items()}
+
+
+def load_mesh(path):
+    """Minimal OBJ / STL (ascii or binary) loader -> vertices (V,3), faces (F,3) int."""
+    path = str(path)
+    if path.lower().endswith(".obj"):
+        V, F = [], []
+        for line in open(path):
+            p = line.split()
+            if not p:
+                continue
+            if p[0] == "v":
+                V.append([float(x) for x in p[1:4]])
+            elif p[0] == "f":
+                idx = [int(q.split("/")[0]) for q in p[1:]]
+                idx = [i - 1 if i > 0 else len(V) + i for i in idx]
+                F += [[idx[0], idx[k], idx[k + 1]] for k in range(1, len(idx) - 1)]
+        return np.array(V, float), np.array(F, int)
+    if path.lower().endswith(".stl"):
+        raw = open(path, "rb").read()
+        n = int.from_bytes(raw[80:84], "little") if len(raw) >= 84 else -1
+        if n >= 0 and len(raw) == 84 + 50 * n:  # binary
+            rec = np.frombuffer(raw[84:], dtype=np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]), count=n)
+            tri = rec["v"].astype(float)
+        else:  # ascii
+            vs = [list(map(float, l.split()[1:4])) for l in raw.decode(errors="ignore").splitlines() if l.strip().startswith("vertex")]
+            tri = np.array(vs, float).reshape(-1, 3, 3)
+        return tri.reshape(-1, 3), np.arange(len(tri) * 3).reshape(-1, 3)
+    raise ValueError(f"unsupported mesh format: {path} (use .obj or .stl)")
+
+
+def mesh_mask(V, F, eye_origin, ppd=4.0):
+    """Directions (equirect, skull frame) covered by a mesh as seen from eye_origin: rasterise every triangle."""
+    W, H = int(360 * ppd), int(180 * ppd)
+    D = V - np.asarray(eye_origin, float)
+    r = np.linalg.norm(D, axis=1)
+    az = np.degrees(np.arctan2(D[:, 1], D[:, 0])); el = np.degrees(np.arcsin(np.clip(D[:, 2] / r, -1, 1)))
+    px = np.stack([(180 - az) * ppd, (90 - el) * ppd], 1)
+    tri = px[F]
+    keep = np.ptp(tri[:, :, 0], axis=1) < W / 2  # skip triangles wrapping around az = +-180
+    mask = np.zeros((H, W), np.uint8)
+    import cv2
+    cv2.fillPoly(mask, [t.round().astype(np.int32) for t in tri[keep]], 1)
+    return mask.astype(bool)

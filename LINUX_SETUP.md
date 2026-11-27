@@ -25,11 +25,18 @@ If fit_arena prints a WARNING for a wall, set that wall's offset in `arena_fit.j
 python compare_backends.py sessions/<session> 161 0.3    # prints timings and PASS/FAIL
 ```
 
-## Render
+## Accuracy check (per session)
 ```bash
-python render_frames.py sessions/<session> 158 10 --device gpu            # test clip (start s, duration s)
-./run_full.sh sessions/<session> 3                                       # whole session, 3 workers sharing the GPU
+python validate_loo.py sessions/<session>     # leave-one-camera-out error -> sessions/<session>/validation/
+```
+
+## Render
+All eye-geometry assumptions are in the file passed with `--eye_model` (default `eye_models/default.json`);
+copy it, edit, and pass the copy for other assumptions. It is saved with every output.
+```bash
+python render_frames.py sessions/<session> 158 10 --device gpu            # sample window: movies + data
+./run_full.sh sessions/<session> 3                                       # whole session: frame-by-frame data, no movies
 ./run_full.sh sessions/<session> 3 --flow raft                           # + RAFT optic flow per eye
 ```
-Outputs: `sessions/<session>/renders/frames_<start>s_<dur>s/` — head.mp4, eyeL.mp4, eyeR.mp4, preview.mp4, frames.csv
-(+ flowL/flowR.mp4 and flow_*.npy with --flow). RAFT weights download on first use (~21 MB, download.pytorch.org).
+Outputs: see `OUTPUTS.md` (frames.csv, lossless *_frames.mkv, per-pixel arrays; movies only when --movies on).
+Full session ≈ 10 GB of lossless frames. RAFT weights download on first use (~21 MB, download.pytorch.org).

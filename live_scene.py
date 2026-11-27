@@ -22,7 +22,7 @@ HEAD_PTS = [("nose", 25), ("left_eye", 25), ("right_eye", 25), ("left_ear", 25),
 
 
 class LiveArena(Arena):
-    def __init__(self, sess, cams, res=1.5, margin=10.0, view_power=16.0, lo=4):
+    def __init__(self, sess, cams, res=1.5, margin=10.0, view_power=32.0, lo=4):
         """view_power > 0: per-view weighting by how closely each camera's line of sight to a texel matches the
         viewer's (weight = resolution^2 * ((1 + cos angle)/2)^view_power). 0: fixed best-view weighting."""
         sess = Path(sess)

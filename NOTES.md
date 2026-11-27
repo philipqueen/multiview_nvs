@@ -21,6 +21,10 @@ camera frames, then renders
 | `cams.py`, `kinematics.py` | calibration camera model; loading tracks (cached as npz/npy in the session folder) |
 | `make_clean_plates.py`, `fit_arena.py`, `build_textures.py`, `validate_scene.py` | one-time per-session prep |
 | `compare_backends.py` | GPU vs CPU agreement + timing on a short clip — run first on any new machine |
+| `validate_loo.py` | leave-one-camera-out accuracy (and `--view_power` tuning) per session |
+| `quality.py` | per-pixel source resolution (how coarse the camera data is, in degrees of the eye's view) |
+| `eye_models/` | eye-geometry assumption files passed with `--eye_model` (default.json, snout_guess.json) |
+| `OUTPUTS.md` | what each output file / `frames.csv` column means |
 | `session_prep/<session>/` | prepared files for 420_E05 (clean plates, textures, arena_fit.json with the hand-fixed +y wall) |
 | `old/` | superseded prototypes (fisheye / panorama versions), kept for reference only |
 
@@ -61,19 +65,30 @@ calibration was computed on them. Tracks are resampled to 120 Hz; each video fra
 - MPS per frame: head 0.04 s, eyes 0.06 s; RAFT-large 720 px ≈ 0.37 s/pair (the Mac GPU is not to be used for runs).
 - GPU vs CPU: < 1 grey level mean difference; geometric flow identical.
 
+## Accuracy (420_E05, leave-one-camera-out, 12 frames)
+Mean abs error of rendered vs real held-out camera, grey levels 0-255, ferret excluded:
+surfaces 15.8 (top camera 11, side cameras 14-19; medians 8-13, p90 35-45), toy proxy 19.6. Errors sit at edges
+(stripe borders, photo detail): ~1-2 px misregistration, not exposure (camera brightness bias within ±7).
+View-direction weighting: power 0 -> 17.9, 16 -> 16.2, 32 -> 15.8 (default), 64 -> 15.7, 128 -> 15.8.
+Source resolution in eye views: median ~0.4°/source pixel (eye render pixel 0.125°), p90 ~1.8° near the floor.
+
+## Outputs
+Full runs write frame-by-frame data (frames.csv, lossless frames, per-pixel arrays: `OUTPUTS.md`) with
+`--movies off`; viewing movies are made only for sample windows. Test on this Mac with `--device cpu` only.
+
 ## Assumptions / known limitations
 - Arena = planar box aligned to calibration axes; anything off those planes (eye-camera cable, experimenter's
   hand/arm, corner posts) is smeared onto walls/floor. Above the walls is black (no camera data).
 - Ferret masked by generous capsules around DLC points (radii guessed); toy = fixed 20 mm ball on the floor + tail.
 - Camera blending: resolution² × view-direction-similarity¹⁶ (`--view_power`), a tuning choice.
-- Eye camera: optical axis from tracking; no torsion, no eye optics; head pitch and apertures are display choices.
-- Snout outline (dashed, head view only) is a guess in `snout.json`.
+- Eye geometry (aperture, origin, visual-axis offset, torsion, snout) lives in the `--eye_model` file; defaults:
+  90° aperture, pupil-centre origin, optical axis (no offset), no torsion, guessed snout (`eye_models/snout_guess.json`).
+  A skull mesh (.obj/.stl in the skull frame, optional 4x4 transform) can replace the snout guess.
 - Gaze lines diverge ~63° (never converge in this session): 90° apertures overlap ~27°, 120° ≈ 57°.
 
 ## Open items / ideas
 - Optic flow is parked (`--flow` off by default). Preference: RAFT on the GPU (`--flow raft`).
-- Leave-one-camera-out validation to quantify render error (and to tune `--view_power`).
 - Scan the toy once (photogrammetry) and pose it from its 3 keypoints instead of the ball proxy.
-- Replace the snout guess with the skull mesh; optional fixed visual-axis offset per eye.
+- Set the eye model from anatomy: aperture from the ferret monocular field, visual-axis offset, skull mesh.
 - Grey out / flag eye views on blink or low-quality frames (`eye_data_quality`).
 - Sessions with monitors: add each screen as a surface (live camera texture now; better: stimulus frames + PsychoPy timing).
