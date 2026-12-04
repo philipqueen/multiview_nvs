@@ -3,7 +3,8 @@
 # usage: ./prepare_session.sh SESSION_DIR
 # SESSION_DIR must contain: videos/ (*_synchronized_corrected.mp4 + *_timestamps_utc.npy),
 #   *calibration.toml, analyzable_output/   (see link_lab_session.sh)
-# After running: check SESSION_DIR/validate_scene.jpg (real | rendered per camera) and any WARNING about walls.
+# After running: check SESSION_DIR/validate_scene.jpg (real | rendered per camera) and any WARNING from fit_arena.py.
+# fit_arena.py stops the script (exit 1) if a check fails; see its message and SESSION_DIR/arena_fit_failed.json.
 set -euo pipefail
 cd "$(dirname "$0")"
 S="$1"

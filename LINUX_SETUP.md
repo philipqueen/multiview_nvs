@@ -18,7 +18,10 @@ nvidia-smi                                                    # driver / GPU vis
 ./link_lab_session.sh /home/scholl-lab/ferret_recordings/<session> sessions/<session>
 ./prepare_session.sh sessions/<session>     # then check sessions/<session>/validate_scene.jpg
 ```
-If fit_arena prints a WARNING for a wall, set that wall's offset in `arena_fit.json` and rerun `python build_textures.py sessions/<session>`.
+`fit_arena.py` stops `prepare_session.sh` if a check fails (floor not at z=0, implausible box size, wall at the edge of
+its search range, ferret tracks outside the box, cameras unlike the reference rig). Then: look at
+`sessions/<session>/arena_fit_failed.json`, set walls by hand with `python fit_arena.py sessions/<session> --wall ymax=560`
+(or `--force`), and rerun `build_textures.py` and `validate_scene.py`. Then run `validate_loo.py` (below).
 
 ## Check GPU vs CPU (first time on a machine)
 ```bash

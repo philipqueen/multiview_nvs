@@ -19,7 +19,7 @@ camera frames, then renders
 | `live_scene.py` | `LiveArena` (per-frame camera sampling + per-view blending), ferret/toy masks, `ToyProxy` |
 | `scene.py` | `Arena` box ray tracer (static textures) |
 | `cams.py`, `kinematics.py` | calibration camera model; loading tracks (cached as npz/npy in the session folder) |
-| `make_clean_plates.py`, `fit_arena.py`, `build_textures.py`, `validate_scene.py` | one-time per-session prep |
+| `make_clean_plates.py`, `fit_arena.py`, `build_textures.py`, `validate_scene.py` | one-time per-session prep (`fit_arena.py` uses `arena_reference.json`) |
 | `compare_backends.py` | GPU vs CPU agreement + timing on a short clip — run first on any new machine |
 | `validate_loo.py` | leave-one-camera-out accuracy (and `--view_power` tuning) per session |
 | `quality.py` | per-pixel source resolution (how coarse the camera data is, in degrees of the eye's view) |
@@ -57,8 +57,8 @@ calibration was computed on them. Tracks are resampled to 120 Hz; each video fra
 4. 10 s test clip with `--device gpu` (e.g. 158–168 s, the running bout); compare to the Mac preview.
 5. Tune `--workers` (2–4 processes sharing one GPU overlap decode/encode with GPU work).
 6. Full run: `./run_full.sh <session> 3` (add `--flow raft` for optic flow). Run inside tmux/screen.
-7. For new sessions: `prepare_session.sh`, check `validate_scene.jpg`; if `fit_arena.py` warns about a wall, set
-   its offset in `arena_fit.json` from the floor-edge boundary and rerun `build_textures.py`.
+7. For new sessions: `prepare_session.sh`, check `validate_scene.jpg` and run `validate_loo.py`; if `fit_arena.py`
+   stops on a failed check, see "Arena fit" below.
 
 ## Reference numbers (Mac, M5)
 - CPU, 8 workers: ~4 frames/s → full 6-min session (32,834 frames) ≈ 2.3 h.
@@ -75,6 +75,29 @@ Source resolution in eye views: median ~0.4°/source pixel (eye render pixel 0.1
 ## Outputs
 Full runs write frame-by-frame data (frames.csv, lossless frames, per-pixel arrays: `OUTPUTS.md`) with
 `--movies off`; viewing movies are made only for sample windows. Test on this Mac with `--device cpu` only.
+
+## Arena fit (`fit_arena.py`)
+The box is the same physical arena in every session, but the floor painting, the wall-monitor content and a rolled
+black cloth along the floor edge change, so the fit does not use what the surfaces look like:
+1. start box = the reference box (`arena_reference.json`: 420_E05's hand-checked walls + its camera positions), carried
+   into the session's calibration frame by a similarity fit of the camera positions (cameras are mounted on the box);
+2. each wall refined within +-100 mm to minimise the leave-one-camera-out error on the clean plates (a fast stand-in
+   for `validate_loo.py`: each plate predicted from the other cameras through the box, view-weighted as the renderer);
+3. checks (floor agrees best at z=0, size 880-1020 mm, wall not at the search edge, ferret tracks inside, box yaw < 3 deg,
+   camera-rig residual < 150 mm). A failed check writes `arena_fit_failed.json` and exits 1. `--wall NAME=MM` fixes
+   walls by hand, `--no_refine` uses the start box, `--force` writes despite failed checks,
+   `--save_reference` makes a checked session the new reference.
+
+Results so far (leave-one-camera-out surface error, `validate_loo.py`, 12 frames, view_power 32):
+- 420_E05: hand-checked walls 15.79; refit from the reference 16.23 (xmin/xmax/ymin within 4-10 mm of the hand fit,
+  ymax 534 vs 564: the +y wall is only seen at grazing angles and the plate error is shallow there; real-frame LOO
+  prefers 564 -> keep the hand-checked fit for E05).
+- 757_P41_E13 (striped floor, checkerboard monitors, cloth roll): box x [-498, 425] y [-397, 561] (923 x 958 mm), 36.8
+  (walls at the cloth line 46.7). Higher than E05 because of high-contrast content and view-dependent monitor brightness,
+  not geometry (validate_scene.jpg lines up).
+- Camera rig vs 420_E05: residuals 5-32 mm after a similarity fit, scale 0.966, yaw -1.3 deg: cameras/calibration
+  differ between sessions, so the transferred box is only a start (~2-4 cm). Calibration file names are unreliable
+  (a naming bug copied the same name to many sessions).
 
 ## Assumptions / known limitations
 - Arena = planar box aligned to calibration axes; anything off those planes (eye-camera cable, experimenter's
